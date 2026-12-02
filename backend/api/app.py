@@ -1,4 +1,4 @@
-"""FastAPI application for Dynamic Captions Studio."""
+"""FastAPI application for Impact Flow AI."""
 import json
 import os
 import shutil
@@ -20,7 +20,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from backend.api.runner import get_job_manager, JobInfo
 
 app = FastAPI(
-    title="Dynamic Captions Studio API",
+    title="Impact Flow AI API",
     description="Render dynamic, multi-style, animated captions on vertical videos",
     version="1.0.0",
 )

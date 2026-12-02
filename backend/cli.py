@@ -1,4 +1,4 @@
-"""Command-line interface for Dynamic Captions Studio."""
+"""Command-line interface for Impact Flow AI."""
 import argparse
 import json
 import os
@@ -27,7 +27,7 @@ from backend.schemas.timeline import Timeline, TimelineVideo, TimelineWord
 
 def main():
     parser = argparse.ArgumentParser(
-        prog="dynamic-captions",
+        prog="impact-flow",
         description="Render dynamic, multi-style, animated captions onto vertical video.",
     )
     parser.add_argument("input", type=str, help="Path to input video file (e.g. samples/input.mp4)")
@@ -114,7 +114,7 @@ def main():
     llm_provider = args.llm or os.getenv("LLM_PROVIDER", "none")
 
     print("=" * 60)
-    print("🎬  DYNAMIC CAPTIONS STUDIO")
+    print("🎬  IMPACT FLOW AI")
     print(f"Input:    {input_path}")
     print(f"Output:   {output_path}")
     print(f"Preset:   {args.preset}")

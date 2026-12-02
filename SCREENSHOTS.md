@@ -1,7 +1,7 @@
-# 📸 VibeCut AI — Complete Frontend Screens & Prediction Showcase
+# 📸 Impact Flow AI — Complete Frontend Screens & Prediction Showcase
 
 > **Comprehensive Visual Guide & System Architecture Walkthrough**  
-> Every screen of the **VibeCut AI (Dynamic Captions Studio)** frontend is documented below with high-resolution captures, UI component breakdowns, and explanations of how the AI prediction and computer vision reframing pipeline operates.
+> Every screen of the **Impact Flow AI** frontend is documented below with high-resolution captures, UI component breakdowns, and explanations of how the AI prediction and computer vision reframing pipeline operates.
 
 ---
 
@@ -159,12 +159,12 @@ All high-resolution original PNG screenshots are saved in `docs/screenshots/`:
 
 | File | Resolution | Description |
 | :--- | :--- | :--- |
-| [`01_full_studio_ingestion.png`](file:///c:/Users/David/Downloads/dynamic-captions-studio/dynamic-captions-studio/docs/screenshots/01_full_studio_ingestion.png) | 1920 × 1080 | Video ingestion, AAC stream detection, source details, and caption style presets |
-| [`02_full_studio_trimmer_and_reframe.png`](file:///c:/Users/David/Downloads/dynamic-captions-studio/dynamic-captions-studio/docs/screenshots/02_full_studio_trimmer_and_reframe.png) | 1920 × 1080 | Waveform trimmer, start/end timestamps, aspect ratios, and platform targets |
-| [`03_reframe_layout_comparison_modal.png`](file:///c:/Users/David/Downloads/dynamic-captions-studio/dynamic-captions-studio/docs/screenshots/03_reframe_layout_comparison_modal.png) | 1920 × 1080 | Visual 4-layout modal (Solo Full-Screen, Ambient Blur, Podcast Split, 3-Way Stack) |
-| [`04_ai_moment_scanner_prediction_pipeline.png`](file:///c:/Users/David/Downloads/dynamic-captions-studio/dynamic-captions-studio/docs/screenshots/04_ai_moment_scanner_prediction_pipeline.png) | 1920 × 1080 | AI Moment Scanner live prediction state with Whisper and Mistral 7B dynamics |
-| [`05_ai_discovered_viral_moments.png`](file:///c:/Users/David/Downloads/dynamic-captions-studio/dynamic-captions-studio/docs/screenshots/05_ai_discovered_viral_moments.png) | 1920 × 1080 | Predicted viral highlights with virality scores (🔥 9.8/10) and social publishing copy |
-| [`06_reel_customizer_headmarker.png`](file:///c:/Users/David/Downloads/dynamic-captions-studio/dynamic-captions-studio/docs/screenshots/06_reel_customizer_headmarker.png) | 1920 × 1080 | Reel Customizer, Headmarker Hook Card, duration chips, safe-zone positioning slider |
-| [`07_caption_styles_pool_and_boosters.png`](file:///c:/Users/David/Downloads/dynamic-captions-studio/dynamic-captions-studio/docs/screenshots/07_caption_styles_pool_and_boosters.png) | 1920 × 1080 | 24 Signature Styles pool, Ali Abdaal editorial mode, and Viral Boosters pack |
-| [`08_studio_monitor_live_reel_preview.png`](file:///c:/Users/David/Downloads/dynamic-captions-studio/dynamic-captions-studio/docs/screenshots/08_studio_monitor_live_reel_preview.png) | 1920 × 1080 | Studio Monitor closeup showing speaker tracking, hook badge, and kinetic pop caption |
-| [`09_rendering_pipeline_progress.png`](file:///c:/Users/David/Downloads/dynamic-captions-studio/dynamic-captions-studio/docs/screenshots/09_rendering_pipeline_progress.png) | 1920 × 1080 | Real-time Remotion rendering progress bar (84%) and batch export |
+| [`01_full_studio_ingestion.png`](docs/screenshots/01_full_studio_ingestion.png) | 1920 × 1080 | Video ingestion, AAC stream detection, source details, and caption style presets |
+| [`02_full_studio_trimmer_and_reframe.png`](docs/screenshots/02_full_studio_trimmer_and_reframe.png) | 1920 × 1080 | Waveform trimmer, start/end timestamps, aspect ratios, and platform targets |
+| [`03_reframe_layout_comparison_modal.png`](docs/screenshots/03_reframe_layout_comparison_modal.png) | 1920 × 1080 | Visual 4-layout modal (Solo Full-Screen, Ambient Blur, Podcast Split, 3-Way Stack) |
+| [`04_ai_moment_scanner_prediction_pipeline.png`](docs/screenshots/04_ai_moment_scanner_prediction_pipeline.png) | 1920 × 1080 | AI Moment Scanner live prediction state with Whisper and Mistral 7B dynamics |
+| [`05_ai_discovered_viral_moments.png`](docs/screenshots/05_ai_discovered_viral_moments.png) | 1920 × 1080 | Predicted viral highlights with virality scores (🔥 9.8/10) and social publishing copy |
+| [`06_reel_customizer_headmarker.png`](docs/screenshots/06_reel_customizer_headmarker.png) | 1920 × 1080 | Reel Customizer, Headmarker Hook Card, duration chips, safe-zone positioning slider |
+| [`07_caption_styles_pool_and_boosters.png`](docs/screenshots/07_caption_styles_pool_and_boosters.png) | 1920 × 1080 | 24 Signature Styles pool, Ali Abdaal editorial mode, and Viral Boosters pack |
+| [`08_studio_monitor_live_reel_preview.png`](docs/screenshots/08_studio_monitor_live_reel_preview.png) | 1920 × 1080 | Studio Monitor closeup showing speaker tracking, hook badge, and kinetic pop caption |
+| [`09_rendering_pipeline_progress.png`](docs/screenshots/09_rendering_pipeline_progress.png) | 1920 × 1080 | Real-time Remotion rendering progress bar (84%) and batch export |

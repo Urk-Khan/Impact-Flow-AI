@@ -1,1 +1,1 @@
-"""Dynamic Captions Studio backend package."""
+"""Impact Flow AI backend package."""

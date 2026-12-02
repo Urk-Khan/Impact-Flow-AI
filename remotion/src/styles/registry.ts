@@ -129,7 +129,7 @@ export const getStyleComponent = (styleId: string): React.FC<StyleComponentProps
   const component = STYLE_REGISTRY[styleId];
   if (!component) {
     console.warn(
-      `[DynamicCaptionsStudio] Unknown style "${styleId}". Rendering safe fallback "pill_word".`
+      `[ImpactFlowAI] Unknown style "${styleId}". Rendering safe fallback "pill_word".`
     );
     return PillWord;
   }

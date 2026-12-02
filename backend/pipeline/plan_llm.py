@@ -1,4 +1,4 @@
-"""LLM and Rule-based planner implementations for Dynamic Captions Studio.
+"""LLM and Rule-based planner implementations for Impact Flow AI.
 
 Supports:
 - RulePlanner (deterministic fallback, zero-dependency)

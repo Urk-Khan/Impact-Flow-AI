@@ -1,5 +1,5 @@
 /**
- * Dynamic Captions Studio — Minimalist Frontend Controller
+ * Impact Flow AI — Minimalist Frontend Controller
  * Fully integrated with Remotion, faster-whisper, and FastAPI backend.
  */
 

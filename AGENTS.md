@@ -1,4 +1,4 @@
-# Agent Rules — Dynamic Captions Studio
+# Agent Rules — Impact Flow AI
 
 ## Mission
 Build an app that takes an uploaded video and renders it with dynamic, multi-style, overlapping, animated

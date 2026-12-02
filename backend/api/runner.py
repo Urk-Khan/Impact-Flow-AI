@@ -1,4 +1,4 @@
-"""Background job runner for Dynamic Captions Studio pipeline."""
+"""Background job runner for Impact Flow AI pipeline."""
 import concurrent.futures
 import json
 import logging

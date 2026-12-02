@@ -105,6 +105,7 @@ def test_download_incomplete_job_fails(client):
 def test_frontend_serving(client):
     root_resp = client.get("/")
     assert root_resp.status_code == 200
+    assert "Impact Flow AI" in root_resp.text
     assert "Dynamic Captions" in root_resp.text
     assert "style.css" in root_resp.text
     assert "app.js" in root_resp.text

@@ -190,7 +190,7 @@
   4. **Social Media Copy & Hashtag Generator**: Added `SocialPost` model with hook, caption, and hashtags to `ViralClip`. Added 1-click `📋 Copy Post` button on each clip card that copies ready-to-paste social copy directly to the user's clipboard.
   5. **Multi-Speaker Diarization Auto Color Coding**: *Direct implementation without user toggle*: In `backend/api/runner.py` and Remotion renderer, Host (`speaker_0`) dialogue is automatically mapped to Electric Cyan (`#38BDF8`) and Guest (`speaker_1`) dialogue to Cyber Amber (`#F59E0B`) based on active camera cut intervals.
   6. **Custom Brand Watermark / Handle**: Added `#watermarkInput` with live floating canvas badge preview on `#phoneCanvas` and Remotion renderer badge overlay.
-- **Why**: Turns Dynamic Captions Studio from a caption generator into an end-to-end viral content repurposing engine. Creators can take one podcast, discover all engaging discussion clips, get auto-colored speaker subtitles, pop SFX, and download ready-to-publish reels in a single ZIP.
+- **Why**: Turns Impact Flow AI from a caption generator into an end-to-end viral content repurposing engine. Creators can take one podcast, discover all engaging discussion clips, get auto-colored speaker subtitles, pop SFX, and download ready-to-publish reels in a single ZIP.
 
 ## 2026-10-22: AI Viral Clip Extractor (15s, 30s, 60s Highlights), Headline Hook Duration & Backend-Only API Key Security
 - **Decision**:
