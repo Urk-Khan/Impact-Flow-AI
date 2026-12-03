@@ -8,7 +8,7 @@
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![Remotion 4.0](https://img.shields.io/badge/Remotion-4.0.536-0B84F3?style=for-the-badge&logo=react&logoColor=white)](https://www.remotion.dev/)
 [![OpenCV](https://img.shields.io/badge/OpenCV-YuNet%20Face%20AI-5C3EE8?style=for-the-badge&logo=opencv&logoColor=white)](https://opencv.org/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=for-the-badge)](LICENSE)
+[![License: Proprietary](https://img.shields.io/badge/License-Proprietary-red.svg?style=for-the-badge)](LICENSE)
 
 [Features](#-key-features) • [Architecture](#-architecture) • [Quickstart](#-quickstart-guide) • [Web Studio](#-creator-web-studio) • [Styles Library](#-24-signature-caption-styles) • [CLI Usage](#-command-line-interface-cli) • [API](#-rest-api-reference)
 
@@ -285,6 +285,5 @@ Impact-Flow-AI/
 
 ## 📄 License
 
-This project is open-source and distributed under the **[MIT License](LICENSE)**.
-Fonts utilized are licensed under the **SIL Open Font License (OFL)**.
-Sticker graphics and vector icons are open assets.
+**Proprietary — All Rights Reserved. Copyright (c) 2026 Impact Flow AI.**  
+See [LICENSE](LICENSE) for full terms. Third-party attributions are listed in [THIRD_PARTY.md](THIRD_PARTY.md).
