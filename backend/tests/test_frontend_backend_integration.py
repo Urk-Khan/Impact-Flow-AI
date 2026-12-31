@@ -10,7 +10,7 @@ client = TestClient(app)
 
 def test_frontend_dom_elements_exist_in_html():
     """Verify all DOM element IDs referenced in app.js actually exist in index.html."""
-    res = client.get("/")
+    res = client.get("/studio")
     assert res.status_code == 200
     html = res.text
 

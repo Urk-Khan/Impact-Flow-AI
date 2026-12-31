@@ -18,3 +18,5 @@ remotion/public/temp/
 *.bundle
 remotion/build/
 scratch/
+data/
+*.db

@@ -134,8 +134,9 @@ class JobManager:
         self.jobs_dir = Path(base_jobs_dir).resolve()
         self.jobs_dir.mkdir(parents=True, exist_ok=True)
         self.jobs: dict[str, JobInfo] = {}
+        workers = int(os.getenv("RENDER_WORKERS", "1"))
         self.executor = concurrent.futures.ThreadPoolExecutor(
-            max_workers=max_workers, thread_name_prefix="caption_worker"
+            max_workers=max(1, workers), thread_name_prefix="caption_worker"
         )
         self._load_existing_jobs()
 

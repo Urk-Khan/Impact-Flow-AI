@@ -1,3 +1,116 @@
+# ImpactFlow AI — Championship MVP
+
+Organisation content agent for the Dubai Chamber Create AI Agents Championship. Built by the Innoventix Hub team.
+
+The hosted app is a password-protected workspace: a sample library that simulates Google Drive, one-time clip analysis, a tool-calling agent, a weekly calendar, reels, static posts, human approval, and in-app scheduling. The original single-video reel studio remains at `/studio`.
+
+**Sample library - simulates Google Drive.** Google Drive and social publishing are not connected. Scheduled items are marked in the app only.
+
+## Setup
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+cd remotion && npm ci && cd ..
+cp .env.example .env
+```
+
+Set `APP_PASSWORD` before sharing the app. For a keyless walkthrough, keep `AI_PROVIDER=mock`. For live analysis and agent runs, set `AI_PROVIDER=gemini` and `GEMINI_API_KEY`.
+
+```bash
+uvicorn backend.api.app:app --host 0.0.0.0 --port 8000
+```
+
+Open `http://127.0.0.1:8000`. If `APP_PASSWORD` is set, sign in at `/login`.
+
+On first start the server creates `DATA_DIR` (default `./data`), builds the Drive-like folders, generates a tiny placeholder library if `Raw Data` is empty, imports files by hash, and pre-analyses clips once.
+
+## Environment variables
+
+| Key | Purpose | Default |
+| :--- | :--- | :--- |
+| `APP_PASSWORD` | Password for every page, API, and media file | empty (auth off; do not host like this) |
+| `SESSION_SECRET` | Cookie signing secret | falls back to `APP_PASSWORD` |
+| `AI_PROVIDER` | `mock`, `gemini`, or `openai` | `mock` if no key is set |
+| `GEMINI_API_KEY` | Gemini key for analysis, agent, calendar, TTS | empty |
+| `OPENAI_API_KEY` | Optional later swap; frames + transcript, no native video | empty |
+| `CARTESIA_API_KEY` | Voice cloning only, and only with consent | empty |
+| `GEMINI_MODEL` | Gemini model | `gemini-3.5-flash-lite` |
+| `AI_SPEND_CAP_USD` | Hard estimated spend cap | `10` |
+| `AGENT_MAX_STEPS` | Max tool-calling steps per run | `16` |
+| `DATA_DIR` | SQLite, library, outputs | `./data` |
+| `GENERATE_SAMPLE_LIBRARY` | Generate placeholder clips if the library is empty | `1` |
+| `SKIP_REMOTION` | Use the FFmpeg reel fallback (tests / emergency) | `0` |
+| `RENDER_WORKERS` | Concurrent heavy jobs | `1` |
+| `WHISPER_MODEL` | faster-whisper size for live talking-head analysis | `tiny` |
+
+Never commit `.env`, API keys, or the jury password.
+
+## Test credentials setup
+
+1. Choose a strong password.
+2. Set `APP_PASSWORD` (and `SESSION_SECRET`) in Coolify or `.env`.
+3. Give judges the URL and that password through the official championship submission.
+4. Do not put the password in this repository.
+
+## Add Google Drive footage
+
+The championship build does not connect to Google Drive. Copy the shared folder onto the server volume so it matches this layout:
+
+```
+$DATA_DIR/library/
+  Raw Data/
+    Launch Briefing 2026-12-15/
+      clip.mp4
+    Workshop Day 2026-12-18/
+      clip.mp4
+  Assets/
+    logo.png
+  Export/
+```
+
+Event subfolders should be named `Event Name YYYY-MM-DD`. Then call **Import** by restarting the app, or `POST /api/org/library/import`. New files are hashed; the same file is not analysed twice. Judges can also upload one clip of 30 seconds or less for live analysis.
+
+To replace the generated placeholders, delete the placeholder files, copy the real clips into the event folders, restart, and let pre-analysis run once.
+
+## Coolify deploy (CPU VPS)
+
+Do not deploy from this repository automatically. When you are ready:
+
+1. Create a Coolify application from this repo, Dockerfile build.
+2. Set the domain, for example `impactflow.innoventixhub.tech`, and force HTTPS.
+3. Add a persistent volume mounted at `/data` and set `DATA_DIR=/data`.
+4. Set `APP_PASSWORD`, `SESSION_SECRET`, `AI_PROVIDER=gemini`, `GEMINI_API_KEY`, `AI_SPEND_CAP_USD=10`, `GEMINI_MODEL=gemini-3.5-flash-lite`, `RENDER_WORKERS=1`, `COOKIE_SECURE=1`.
+5. Limit the container to about 1–2 CPU cores and 2 GB RAM, then adjust after a test render.
+6. Keep one replica so only one render runs at a time.
+7. Confirm `/api/health` is reachable for Coolify, then sign in and run the demo flow in mock or Gemini mode.
+
+## Demo flow
+
+1. Open the sample library and one stored clip summary.
+2. Run the goal. Watch live agent steps.
+3. Review the weekly calendar.
+4. Create a static post and a short reel (the agent does this after the calendar is saved).
+5. Reject one draft with a comment, then approve the replacement.
+6. Mark approved items Scheduled. The label is **Scheduled in app — not published to social media**.
+
+Reset restores the demo working state and keeps stored analysis.
+
+## Mock / offline AI
+
+`AI_PROVIDER=mock` runs the same tools, calendar rules, approval, and scheduling without an API key. The UI labels this mode. Paid Gemini or OpenAI calls are not silently replaced with mock output when a cap or rate limit is hit.
+
+## Voiceover (stretch)
+
+A TTS interface is present: Gemini TTS first, Kokoro if Gemini fails and Kokoro is installed, Cartesia cloning only with an explicit consent checkbox. Cloning is not required for the championship demo.
+
+---
+
+# Reel studio (existing engine)
+
+The original studio is still available at `/studio`.
+
 # 🎬 Impact Flow AI — Dynamic Captions & Viral Reels Studio
 
 <div align="center">

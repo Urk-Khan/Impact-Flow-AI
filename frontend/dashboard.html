@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ImpactFlow AI — Content agent</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/dashboard.css">
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <p class="eyebrow">ImpactFlow AI</p>
+      <h1>Organisation content agent</h1>
+      <p class="muted">Your Media. Your Ideas. One Intelligent Content Engine.</p>
+    </div>
+    <div class="top-actions">
+      <span id="modeBadge" class="badge">Loading</span>
+      <span id="spendBadge" class="badge">Spend</span>
+      <a class="ghost" href="/studio">Reel studio</a>
+      <button id="resetBtn" class="ghost" type="button">Reset demo</button>
+    </div>
+  </header>
+
+  <p id="banner" class="banner">Sample library - simulates Google Drive. Google Drive and social publishing are not connected.</p>
+  <p id="notice" class="notice hidden"></p>
+
+  <section class="goal-card">
+    <label for="goalInput">Goal</label>
+    <textarea id="goalInput" rows="2">Plan next week's content for our launch event. Use mostly existing footage, include reels and static posts, and avoid repeating clips.</textarea>
+    <div class="goal-actions">
+      <button id="runAgentBtn" type="button">Run agent</button>
+      <span class="muted">The agent saves a weekly calendar before creating any content. Nothing is published without approval.</span>
+    </div>
+  </section>
+
+  <nav class="tabs">
+    <button class="tab active" data-tab="library">Library</button>
+    <button class="tab" data-tab="agent">Agent steps</button>
+    <button class="tab" data-tab="calendar">Calendar</button>
+    <button class="tab" data-tab="review">Review</button>
+  </nav>
+
+  <section id="tab-library" class="panel">
+    <div class="panel-head">
+      <h2>Library</h2>
+      <p class="muted">Each file is analysed once. The agent reuses these summaries. Pre-analysed clips are labelled.</p>
+    </div>
+    <div class="upload-row">
+      <input id="liveUpload" type="file" accept="video/*">
+      <button id="uploadBtn" type="button">Analyse short clip live</button>
+      <span class="muted">Maximum 30 seconds. Re-uploading the same file shows the saved result.</span>
+    </div>
+    <div id="eventList" class="event-grid"></div>
+    <article id="clipDetail" class="detail hidden"></article>
+  </section>
+
+  <section id="tab-agent" class="panel hidden">
+    <div class="panel-head">
+      <h2>Agent steps</h2>
+      <p class="muted">Live plan, tool calls, results, and decisions. This is the actual tool loop, not a scripted animation.</p>
+    </div>
+    <ol id="stepList" class="steps"></ol>
+  </section>
+
+  <section id="tab-calendar" class="panel hidden">
+    <div class="panel-head">
+      <h2>Weekly calendar</h2>
+      <p class="muted">Built from stored summaries. Items stay planned until they are created, approved, and scheduled in the app.</p>
+    </div>
+    <div id="calendarGrid" class="calendar-grid"></div>
+  </section>
+
+  <section id="tab-review" class="panel hidden">
+    <div class="panel-head">
+      <h2>Review</h2>
+      <p class="muted">Approve, or reject with a comment. Only approved items can be marked Scheduled in app — not published to social media.</p>
+    </div>
+    <div id="reviewList" class="review-list"></div>
+  </section>
+
+  <footer>
+    Built by the Innoventix Hub team, a software and media house.
+    Pricing if discussed: $49 / $149 / $299 per month.
+  </footer>
+  <script src="/dashboard.js"></script>
+</body>
+</html>
