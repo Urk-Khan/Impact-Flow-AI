@@ -86,6 +86,7 @@ def run_agent(goal: str, run_id: Optional[str] = None) -> dict:
                 _save_run(run)
                 return get_run(run_id)
             assistant_calls = []
+            tool_messages = []
             for call in turn.tool_calls:
                 assistant_calls.append({"id": call.id, "name": call.name, "arguments": call.arguments})
                 _append(run, "tool", name=call.name, arguments=call.arguments, text=f"Calling {call.name}")
@@ -99,7 +100,7 @@ def run_agent(goal: str, run_id: Optional[str] = None) -> dict:
                     text=_short_result(call.name, result),
                     result=_public_result(result),
                 )
-                messages.append(
+                tool_messages.append(
                     {
                         "role": "tool",
                         "name": call.name,
@@ -107,7 +108,15 @@ def run_agent(goal: str, run_id: Optional[str] = None) -> dict:
                         "content": json.dumps(_public_result(result), ensure_ascii=False),
                     }
                 )
-            messages.append({"role": "assistant", "content": turn.text, "tool_calls": assistant_calls})
+            messages.append(
+                {
+                    "role": "assistant",
+                    "content": turn.text,
+                    "tool_calls": assistant_calls,
+                    "gemini_content": _gemini_content(turn),
+                }
+            )
+            messages.extend(tool_messages)
         run["status"] = "stopped"
         run["error"] = f"Stopped after {settings.agent_max_steps} steps to prevent an endless loop."
         _append(run, "decision", text=run["error"])
@@ -172,6 +181,7 @@ def revise_with_agent(content_id: str, comment: str) -> dict:
                 _save_run(run)
                 return get_run(run_id)
             assistant_calls = []
+            tool_messages = []
             for call in turn.tool_calls:
                 args = dict(call.arguments)
                 if call.name == "revise_draft":
@@ -181,7 +191,7 @@ def revise_with_agent(content_id: str, comment: str) -> dict:
                 _append(run, "tool", name=call.name, arguments=args, text=f"Calling {call.name}")
                 result = execute_tool(call.name, args, run_id=run_id)
                 _append(run, "result", name=call.name, text=_short_result(call.name, result), result=_public_result(result))
-                messages.append(
+                tool_messages.append(
                     {
                         "role": "tool",
                         "name": call.name,
@@ -189,7 +199,15 @@ def revise_with_agent(content_id: str, comment: str) -> dict:
                         "content": json.dumps(_public_result(result), ensure_ascii=False),
                     }
                 )
-            messages.append({"role": "assistant", "content": turn.text, "tool_calls": assistant_calls})
+            messages.append(
+                {
+                    "role": "assistant",
+                    "content": turn.text,
+                    "tool_calls": assistant_calls,
+                    "gemini_content": _gemini_content(turn),
+                }
+            )
+            messages.extend(tool_messages)
         run["status"] = "waiting_for_approval"
         _save_run(run)
         return get_run(run_id)
@@ -198,6 +216,14 @@ def revise_with_agent(content_id: str, comment: str) -> dict:
         run["error"] = str(exc)
         _append(run, "error", text=str(exc))
         return get_run(run_id)
+
+
+def _gemini_content(turn) -> Any:
+    raw = getattr(turn, "raw", None)
+    try:
+        return raw.candidates[0].content
+    except Exception:  # noqa: BLE001
+        return None
 
 
 def _short_result(name: str, result: dict) -> str:

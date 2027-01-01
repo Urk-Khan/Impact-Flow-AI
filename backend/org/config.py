@@ -85,6 +85,10 @@ class Settings:
         return os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip()
 
     @property
+    def gemini_fallback_model(self) -> str:
+        return os.getenv("GEMINI_FALLBACK_MODEL", "gemini-3.1-flash-lite").strip()
+
+    @property
     def openai_model(self) -> str:
         return os.getenv("OPENAI_MODEL", "gpt-4.1-mini").strip()
 

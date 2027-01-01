@@ -16,7 +16,7 @@ from backend.org.providers.base import (
     ProviderError,
     ToolCall,
 )
-from backend.org.providers.retry import with_backoff
+from backend.org.providers.retry import is_transient, with_backoff
 from backend.org.spend import assert_budget_available, record_usage
 
 logger = logging.getLogger("impactflow.gemini")
@@ -90,20 +90,14 @@ class GeminiProvider(AIProvider):
             for _ts, frame in frames[:8]:
                 parts.append(types.Part.from_bytes(data=frame.read_bytes(), mime_type="image/jpeg"))
 
-        def _call():
-            return self.client.models.generate_content(
-                model=self.model,
-                contents=parts,
-                config=types.GenerateContentConfig(
-                    response_mime_type="application/json",
-                    temperature=0.2,
-                    max_output_tokens=settings.max_output_tokens,
-                ),
-            )
-
-        response = with_backoff(_call, purpose="clip analysis")
+        config = types.GenerateContentConfig(
+            response_mime_type="application/json",
+            temperature=0.2,
+            max_output_tokens=settings.max_output_tokens,
+        )
+        response, used_model = self._generate(contents=parts, config=config, purpose="clip analysis")
         usage = _usage(response)
-        record_usage(self.name, self.model, "analyze_clip", usage[0], usage[1])
+        record_usage(self.name, used_model, "analyze_clip", usage[0], usage[1])
         data = _parse_json(response.text or "")
         return AnalysisResult(
             summary=str(data.get("summary") or "No summary returned."),
@@ -147,16 +141,9 @@ class GeminiProvider(AIProvider):
             max_output_tokens=settings.max_output_tokens,
         )
 
-        def _call():
-            return self.client.models.generate_content(
-                model=self.model,
-                contents=contents,
-                config=config,
-            )
-
-        response = with_backoff(_call, purpose=purpose)
+        response, used_model = self._generate(contents=contents, config=config, purpose=purpose)
         usage = _usage(response)
-        record_usage(self.name, self.model, purpose, usage[0], usage[1])
+        record_usage(self.name, used_model, purpose, usage[0], usage[1])
         calls: list[ToolCall] = []
         for fc in response.function_calls or []:
             args = dict(fc.args or {})
@@ -173,19 +160,13 @@ class GeminiProvider(AIProvider):
         assert_budget_available(self.name)
         from google.genai import types
 
-        def _call():
-            return self.client.models.generate_content(
-                model=self.model,
-                contents=prompt,
-                config=types.GenerateContentConfig(
-                    temperature=0.4,
-                    max_output_tokens=min(512, settings.max_output_tokens),
-                ),
-            )
-
-        response = with_backoff(_call, purpose=purpose)
+        config = types.GenerateContentConfig(
+            temperature=0.4,
+            max_output_tokens=min(512, settings.max_output_tokens),
+        )
+        response, used_model = self._generate(contents=prompt, config=config, purpose=purpose)
         usage = _usage(response)
-        record_usage(self.name, self.model, purpose, usage[0], usage[1])
+        record_usage(self.name, used_model, purpose, usage[0], usage[1])
         return (response.text or "").strip(), usage[0], usage[1]
 
     def synthesize_speech(self, text: str, voice: str = "Kore") -> Optional[bytes]:
@@ -223,6 +204,36 @@ class GeminiProvider(AIProvider):
             return data
         except Exception:  # noqa: BLE001
             return None
+
+    def _generate(self, *, contents, config, purpose: str):
+        models = [self.model]
+        fallback = settings.gemini_fallback_model
+        if fallback and fallback not in models:
+            models.append(fallback)
+        last_exc: Exception | None = None
+        for idx, model in enumerate(models):
+            def _call(chosen=model):
+                return self.client.models.generate_content(
+                    model=chosen,
+                    contents=contents,
+                    config=config,
+                )
+
+            try:
+                return with_backoff(_call, purpose=purpose), model
+            except Exception as exc:  # noqa: BLE001
+                last_exc = exc
+                if idx < len(models) - 1 and is_transient(exc):
+                    logger.warning(
+                        "Gemini model %s failed during %s (%s); trying fallback %s",
+                        model,
+                        purpose,
+                        exc,
+                        models[idx + 1],
+                    )
+                    continue
+                raise
+        raise ProviderError(f"AI provider error during {purpose}: {last_exc}")
 
     def _upload_video(self, video_path: Path):
         uploaded = self.client.files.upload(file=str(video_path))
@@ -267,44 +278,79 @@ def _parse_json(raw: str) -> dict[str, Any]:
 
 
 def _to_gemini_contents(messages: list[dict[str, Any]]):
+    """Convert agent history into Gemini GenerateContent turns.
+
+    Gemini Developer API accepts roles `user` and `model` only. Function results
+    must be sent as `function_response` parts on a `user` turn, after the matching
+    `model` turn that contains the original function_call parts and thought signatures.
+    """
     from google.genai import types
 
     contents = []
+    pending_tool_parts = []
+
+    def flush_tool_parts():
+        nonlocal pending_tool_parts
+        if pending_tool_parts:
+            contents.append(types.Content(role="user", parts=pending_tool_parts))
+            pending_tool_parts = []
+
     for msg in messages:
         role = msg.get("role")
+        if role == "tool":
+            pending_tool_parts.append(_function_response_part(msg))
+            continue
+        flush_tool_parts()
         if role == "user":
             contents.append(types.Content(role="user", parts=[types.Part.from_text(text=str(msg.get("content") or ""))]))
         elif role == "assistant":
+            raw_content = msg.get("gemini_content")
+            if raw_content is not None:
+                contents.append(_as_model_content(raw_content))
+                continue
             parts = []
             if msg.get("content"):
                 parts.append(types.Part.from_text(text=str(msg["content"])))
             for call in msg.get("tool_calls") or []:
-                parts.append(
-                    types.Part.from_function_call(
-                        name=call["name"],
-                        args=call.get("arguments") or {},
-                    )
+                part = types.Part.from_function_call(
+                    name=call["name"],
+                    args=call.get("arguments") or {},
                 )
+                if call.get("id") and part.function_call is not None:
+                    part.function_call.id = call["id"]
+                parts.append(part)
             if parts:
                 contents.append(types.Content(role="model", parts=parts))
-        elif role == "tool":
-            payload = msg.get("content")
-            if isinstance(payload, str):
-                try:
-                    payload = json.loads(payload)
-                except json.JSONDecodeError:
-                    payload = {"result": payload}
-            if not isinstance(payload, dict):
-                payload = {"result": payload}
-            contents.append(
-                types.Content(
-                    role="tool",
-                    parts=[
-                        types.Part.from_function_response(
-                            name=msg.get("name") or "tool",
-                            response=payload,
-                        )
-                    ],
-                )
-            )
+    flush_tool_parts()
     return contents
+
+
+def _function_response_part(msg: dict[str, Any]):
+    from google.genai import types
+
+    payload = msg.get("content")
+    if isinstance(payload, str):
+        try:
+            payload = json.loads(payload)
+        except json.JSONDecodeError:
+            payload = {"result": payload}
+    if not isinstance(payload, dict):
+        payload = {"result": payload}
+    return types.Part.from_function_response(
+        name=msg.get("name") or "tool",
+        response=payload,
+        id=msg.get("tool_call_id") or msg.get("id"),
+    )
+
+
+def _as_model_content(raw_content):
+    from google.genai import types
+
+    if isinstance(raw_content, types.Content):
+        if raw_content.role in (None, "", "model"):
+            raw_content.role = "model"
+            return raw_content
+        return types.Content(role="model", parts=list(raw_content.parts or []))
+    if isinstance(raw_content, dict):
+        return types.Content.model_validate({**raw_content, "role": "model"})
+    return raw_content
