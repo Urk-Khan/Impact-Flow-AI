@@ -18,12 +18,24 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 
 from backend.api.runner import get_job_manager, JobInfo
+from backend.api.auth import COOKIE, auth_middleware, make_session, password_ok
+from backend.api.org_routes import router as org_router
+from backend.org.bootstrap import bootstrap
+from backend.org.config import settings
 
 app = FastAPI(
-    title="Impact Flow AI API",
-    description="Render dynamic, multi-style, animated captions on vertical videos",
-    version="1.0.0",
+    title="ImpactFlow AI API",
+    description="Organisation content agent and captioned reel studio",
+    version="2.0.0",
 )
+
+app.include_router(org_router)
+app.middleware("http")(auth_middleware)
+
+
+@app.on_event("startup")
+def _startup_org_agent():
+    bootstrap()
 
 # CORS middleware for local development and web UI
 app.add_middleware(
@@ -50,7 +62,34 @@ async def add_no_cache_headers(request, call_next):
 @app.get("/api/health")
 def health_check():
     """Health check endpoint."""
-    return {"status": "ok", "version": "1.0.0"}
+    return {"status": "ok", "version": "2.0.0"}
+
+
+class LoginPayload(BaseModel):
+    password: str
+
+
+@app.post("/api/auth/login")
+def login(payload: LoginPayload):
+    if not password_ok(payload.password):
+        raise HTTPException(status_code=401, detail="Incorrect password")
+    response = JSONResponse({"status": "ok"})
+    response.set_cookie(
+        COOKIE,
+        make_session(),
+        httponly=True,
+        samesite="lax",
+        secure=settings.cookie_secure,
+        max_age=60 * 60 * 24 * 14,
+    )
+    return response
+
+
+@app.post("/api/auth/logout")
+def logout():
+    response = JSONResponse({"status": "ok"})
+    response.delete_cookie(COOKIE)
+    return response
 
 
 @app.post("/api/jobs", status_code=status.HTTP_201_CREATED, response_model=JobInfo)
@@ -839,8 +878,25 @@ def cleanup_storage(max_kept_jobs: int = 15):
     return manager.cleanup_storage(max_kept_jobs=max_kept_jobs)
 
 
-# Mount frontend single page application
+# Championship dashboard, login, and the existing reel studio
 frontend_dir = Path(__file__).resolve().parent.parent.parent / "frontend"
+
+
+@app.get("/")
+def dashboard_page():
+    return FileResponse(frontend_dir / "dashboard.html")
+
+
+@app.get("/login")
+def login_page():
+    return FileResponse(frontend_dir / "login.html")
+
+
+@app.get("/studio")
+def studio_page():
+    return FileResponse(frontend_dir / "index.html")
+
+
 if frontend_dir.exists():
     from fastapi.staticfiles import StaticFiles
     app.mount("/", StaticFiles(directory=str(frontend_dir), html=True), name="frontend")

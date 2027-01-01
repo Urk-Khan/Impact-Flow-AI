@@ -1,4 +1,5 @@
 faster-whisper
+av>=14,<19
 fastapi
 uvicorn[standard]
 python-multipart
@@ -12,3 +13,4 @@ anthropic
 # optional: synthesize a speech test clip when no sample video is provided
 edge-tts
 opencv-python-headless
+pillow

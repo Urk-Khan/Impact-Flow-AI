@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ImpactFlow AI — Sign in</title>
+  <link rel="stylesheet" href="/dashboard.css">
+</head>
+<body class="login-body">
+  <main class="login-card">
+    <p class="eyebrow">ImpactFlow AI</p>
+    <h1>Championship workspace</h1>
+    <p class="muted">Enter the test password supplied with the jury credentials. Keys stay on the server.</p>
+    <form id="loginForm">
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" required>
+      <button type="submit">Open workspace</button>
+      <p id="loginError" class="error hidden"></p>
+    </form>
+    <p class="fine">Built by the Innoventix Hub team.</p>
+  </main>
+  <script>
+    document.getElementById("loginForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const password = document.getElementById("password").value;
+      const err = document.getElementById("loginError");
+      err.classList.add("hidden");
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password }),
+      });
+      if (!res.ok) {
+        err.textContent = "Incorrect password.";
+        err.classList.remove("hidden");
+        return;
+      }
+      window.location.href = "/";
+    });
+  </script>
+</body>
+</html>
