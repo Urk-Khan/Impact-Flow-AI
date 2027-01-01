@@ -8,7 +8,7 @@ from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
-from backend.org.agent import get_run, latest_run, revise_with_agent, run_agent
+from backend.org.agent import AgentBusy, get_run, latest_run, start_agent, start_revision
 from backend.org.analysis import analyze_media
 from backend.org.calendar import latest_calendar
 from backend.org.content import CalendarRequired, list_content
@@ -33,6 +33,8 @@ class VoicePayload(BaseModel):
     text: str
     consent: bool = False
     clone: bool = False
+    media_id: Optional[str] = None
+    use_existing_voice: bool = False
 
 
 @router.get("/status")
@@ -91,20 +93,27 @@ async def upload_clip(
     if media.get("duplicate") and media.get("analysis"):
         media["message"] = "This file was already analysed. Showing the saved result."
         return media
-    try:
-        result = analyze_media(media["id"], source="live")
-    except SpendCapExceeded as exc:
-        raise HTTPException(402, str(exc)) from exc
-    media = get_media(media["id"])
-    media["live_analysis"] = result
-    media["message"] = "Live analysis complete."
+    import threading
+
+    def _analyse():
+        try:
+            analyze_media(media["id"], source="live")
+        except Exception:
+            pass
+
+    threading.Thread(target=_analyse, daemon=True, name=f"analyse-{media['id']}").start()
+    media = get_media(media["id"]) or media
+    media["message"] = "Live analysis started. Refresh the library to see the saved result."
+    media["analysis_status"] = media.get("analysis_status") or "processing"
     return media
 
 
 @router.post("/agent/run")
-def start_agent(payload: GoalPayload):
+def start_agent_run(payload: GoalPayload):
     try:
-        return run_agent(payload.goal.strip())
+        return start_agent(payload.goal.strip())
+    except AgentBusy as exc:
+        raise HTTPException(409, str(exc)) from exc
     except SpendCapExceeded as exc:
         raise HTTPException(402, str(exc)) from exc
 
@@ -157,8 +166,10 @@ def approve_item(content_id: str):
 def reject_item(content_id: str, payload: RejectPayload):
     try:
         reject(content_id, payload.comment)
-        run = revise_with_agent(content_id, payload.comment)
+        run = start_revision(content_id, payload.comment)
         return {"rejected": content_id, "run": run, "items": list_content()}
+    except AgentBusy as exc:
+        raise HTTPException(409, str(exc)) from exc
     except ReviewError as exc:
         raise HTTPException(400, str(exc)) from exc
 
@@ -179,9 +190,29 @@ def reset():
 @router.post("/voice")
 def voice(payload: VoicePayload):
     try:
-        if payload.clone:
-            return clone_voice(payload.text, payload.consent)
+        if payload.clone or payload.use_existing_voice:
+            return clone_voice(
+                payload.text,
+                payload.consent,
+                media_id=payload.media_id,
+                use_existing_voice=payload.use_existing_voice,
+            )
         return synthesize_with_fallback(payload.text)
+    except PermissionError as exc:
+        raise HTTPException(403, str(exc)) from exc
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, str(exc)) from exc
+
+
+@router.post("/voice/clone")
+async def voice_clone_upload(
+    text: str = Form(...),
+    consent: bool = Form(False),
+    clip: UploadFile = File(...),
+):
+    data = await clip.read()
+    try:
+        return clone_voice(text, consent, clip_bytes=data, clip_name=clip.filename or "clip.wav")
     except PermissionError as exc:
         raise HTTPException(403, str(exc)) from exc
     except Exception as exc:  # noqa: BLE001

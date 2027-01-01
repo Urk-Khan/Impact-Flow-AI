@@ -109,6 +109,7 @@ TOOL_SPECS = [
                 "comment": {"type": "string"},
                 "replacement_media_id": {"type": "string"},
                 "new_caption": {"type": "string"},
+                "new_headline": {"type": "string"},
             },
             "required": ["content_id"],
         },
@@ -166,11 +167,19 @@ def _check_usage_history(media_id: str = "") -> dict:
     return {"usage": rows, "count": len(rows)}
 
 
+def _quoted_text(comment: str) -> str:
+    import re
+
+    match = re.search(r"[\"“](.+?)[\"”]", comment or "")
+    return match.group(1).strip() if match else ""
+
+
 def _revise_draft(
     content_id: str,
     comment: str = "",
     replacement_media_id: str = "",
     new_caption: str = "",
+    new_headline: str = "",
 ) -> dict:
     item = get_content(content_id)
     if not item:
@@ -178,20 +187,40 @@ def _revise_draft(
     media_id = replacement_media_id or item.get("media_id")
     if replacement_media_id and not get_media(replacement_media_id):
         raise ValueError("Replacement clip was not found in the library.")
-    # Recreate the same format with the replacement clip.
+    quoted = _quoted_text(comment)
+    comment_l = (comment or "").lower()
+    headline = (new_headline or "").strip()
+    caption = (new_caption or "").strip()
+    if quoted and "headline" in comment_l and not headline:
+        headline = quoted
+    if quoted and "caption" in comment_l and not caption:
+        caption = quoted
+    if quoted and not headline and not caption and "headline" not in comment_l:
+        # Exact quoted text with no field named still belongs on the visible headline.
+        headline = quoted
     from backend.org.content import create_reel, create_static_post
 
     if item["format"] == "reel":
-        created = create_reel(calendar_item_id=item.get("calendar_item_id"), media_id=media_id)
+        created = create_reel(
+            calendar_item_id=item.get("calendar_item_id"),
+            media_id=media_id,
+            headline=headline or None,
+            caption=caption or None,
+        )
     else:
-        created = create_static_post(calendar_item_id=item.get("calendar_item_id"), media_id=media_id)
-    caption = new_caption or created.get("caption") or item.get("caption") or ""
-    if comment and not new_caption:
-        caption = f"{caption} Revised after review: {comment}".strip()
+        created = create_static_post(
+            calendar_item_id=item.get("calendar_item_id"),
+            media_id=media_id,
+            headline=headline or None,
+            caption=caption or None,
+        )
+    final_caption = caption or created.get("caption") or item.get("caption") or ""
+    final_headline = headline or created.get("headline") or item.get("headline") or ""
     db.execute(
-        "UPDATE content_items SET caption = ?, revision_of = ?, reason = ? WHERE id = ?",
+        "UPDATE content_items SET caption = ?, headline = ?, revision_of = ?, reason = ? WHERE id = ?",
         (
-            caption,
+            final_caption,
+            final_headline,
             content_id,
             f"Replacement after rejection: {comment or 'reviewer asked for a change'}",
             created["id"],
@@ -217,6 +246,7 @@ HANDLERS: dict[str, Callable[..., Any]] = {
         kw.get("comment") or "",
         kw.get("replacement_media_id") or "",
         kw.get("new_caption") or "",
+        kw.get("new_headline") or "",
     ),
 }
 

@@ -79,6 +79,12 @@
       <button id="voiceBtn" type="button">Play voiceover</button>
       <span id="voiceLabel" class="muted">Gemini TTS first. If Gemini fails, Cartesia TTS is used when CARTESIA_API_KEY and CARTESIA_VOICE_ID are set.</span>
     </div>
+    <div class="goal-actions">
+      <label><input id="voiceConsent" type="checkbox"> I consent to clone this voice</label>
+      <input id="voiceClip" type="file" accept="audio/*,video/*">
+      <button id="cloneBtn" type="button">Clone and play</button>
+      <button id="existingVoiceBtn" type="button">Play CARTESIA_VOICE_ID</button>
+    </div>
     <audio id="voicePlayer" controls class="hidden"></audio>
   </section>
 

@@ -145,11 +145,126 @@ def voice_file(voice_id: str) -> Path:
     return path
 
 
-def clone_voice(text: str, consent: bool) -> dict:
+def _extract_wav(src: Path, dest: Path) -> Path:
+    import subprocess
+
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(
+        ["ffmpeg", "-y", "-i", str(src), "-t", "30", "-ac", "1", "-ar", "44100", str(dest)],
+        check=True,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    return dest
+
+
+def _cartesia_clone(clip_path: Path, name: str = "ImpactFlow consent clone") -> str:
+    with clip_path.open("rb") as fh:
+        with httpx.Client(timeout=90.0) as client:
+            response = client.post(
+                "https://api.cartesia.ai/voices/clone",
+                headers={
+                    "Authorization": f"Bearer {settings.cartesia_api_key}",
+                    "Cartesia-Version": "2026-08-14",
+                },
+                data={
+                    "name": name[:60],
+                    "language": "en",
+                    "access": "private",
+                    "description": "Cloned only after an explicit consent checkbox.",
+                },
+                files={"clip": (clip_path.name, fh, "audio/wav")},
+            )
+    if response.status_code >= 400:
+        raise RuntimeError(f"Cartesia clone failed: HTTP {response.status_code} {response.text[:240]}")
+    voice_id = (response.json() or {}).get("id")
+    if not voice_id:
+        raise RuntimeError("Cartesia clone did not return a voice id.")
+    return voice_id
+
+
+def _save_voice(audio: bytes, provider: str, label: str) -> dict:
+    voice_id = f"voice_{uuid.uuid4().hex[:10]}"
+    path = _voice_dir() / f"{voice_id}.wav"
+    path.write_bytes(audio)
+    return {
+        "provider": provider,
+        "ok": True,
+        "bytes": len(audio),
+        "label": label,
+        "voice_id": voice_id,
+        "url": f"/api/org/voice/{voice_id}/file",
+    }
+
+
+def clone_voice(
+    text: str,
+    consent: bool,
+    media_id: Optional[str] = None,
+    clip_bytes: Optional[bytes] = None,
+    clip_name: str = "clip.wav",
+    use_existing_voice: bool = False,
+) -> dict:
+    if use_existing_voice and not consent:
+        if not settings.cartesia_api_key or not settings.cartesia_voice_id:
+            raise RuntimeError("CARTESIA_API_KEY and CARTESIA_VOICE_ID are required to use the existing Cartesia voice.")
+        audio = CartesiaTTS().synthesize(text)
+        if not audio:
+            raise RuntimeError("Cartesia TTS with the existing voice id failed.")
+        return _save_voice(audio, "cartesia", "Cartesia TTS with the configured CARTESIA_VOICE_ID")
     if not consent:
         raise PermissionError("Voice cloning requires an explicit consent checkbox.")
+    if settings.ai_provider == "mock":
+        audio = MockTTS().synthesize(text)
+        return _save_voice(audio, "mock", "Mock clone — not a real Cartesia clone")
     if not settings.cartesia_api_key:
         raise RuntimeError("CARTESIA_API_KEY is not set. Cloning is unavailable.")
-    raise RuntimeError(
-        "Cartesia voice cloning is wired behind consent, but this championship build ships Gemini TTS first."
-    )
+
+    clip_path = None
+    tmp = _voice_dir() / f"clone_src_{uuid.uuid4().hex[:8]}"
+    if clip_bytes:
+        raw = tmp.with_suffix(Path(clip_name).suffix or ".wav")
+        raw.write_bytes(clip_bytes)
+        clip_path = _extract_wav(raw, tmp.with_suffix(".wav"))
+    elif media_id:
+        from backend.org.library import get_media, media_abs
+
+        media = get_media(media_id)
+        if not media:
+            raise RuntimeError("Choose an analysed library clip to clone from.")
+        clip_path = _extract_wav(media_abs(media["rel_path"]), tmp.with_suffix(".wav"))
+    else:
+        raise RuntimeError("Upload a short reference clip or pick an analysed library clip.")
+
+    cloned_id = _cartesia_clone(clip_path)
+    tts = CartesiaTTS()
+    # Synthesize with the newly cloned voice id.
+    original = settings.cartesia_voice_id
+    try:
+        # CartesiaTTS reads settings; call the API directly with the cloned id.
+        with httpx.Client(timeout=60.0) as client:
+            response = client.post(
+                "https://api.cartesia.ai/tts/bytes",
+                headers={
+                    "Authorization": f"Bearer {settings.cartesia_api_key}",
+                    "Cartesia-Version": "2026-08-14",
+                    "Content-Type": "application/json",
+                },
+                json={
+                    "model_id": settings.cartesia_model,
+                    "transcript": text,
+                    "voice": cloned_id,
+                    "output_format": {
+                        "container": "wav",
+                        "encoding": "pcm_s16le",
+                        "sample_rate": 44100,
+                    },
+                    "language": "en",
+                },
+            )
+        if response.status_code >= 400 or not response.content:
+            raise RuntimeError(f"Cartesia synthesis with the cloned voice failed: HTTP {response.status_code}")
+        return _save_voice(response.content, "cartesia-clone", "Cartesia cloned voice")
+    finally:
+        _ = original
+        _ = tts

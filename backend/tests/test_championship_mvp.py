@@ -92,6 +92,15 @@ def test_agent_calendar_create_review_schedule(client):
     run = client.post("/api/org/agent/run", json={"goal": goal})
     assert run.status_code == 200, run.text
     body = run.json()
+    assert body.get("id")
+    busy = client.post("/api/org/agent/run", json={"goal": goal})
+    assert busy.status_code in {200, 409}
+    for _ in range(90):
+        body = client.get(f"/api/org/agent/{body['id']}").json()
+        if body.get("status") != "running":
+            break
+        import time
+        time.sleep(0.5)
     assert body["status"] in {"waiting_for_approval", "stopped"}
     kinds = [s["kind"] for s in body["steps"]]
     assert "tool" in kinds
@@ -109,6 +118,13 @@ def test_agent_calendar_create_review_schedule(client):
         json={"comment": "Use a different clip."},
     )
     assert rejected.status_code == 200, rejected.text
+    revise_id = rejected.json()["run"]["id"]
+    for _ in range(90):
+        revise_run = client.get(f"/api/org/agent/{revise_id}").json()
+        if revise_run.get("status") != "running":
+            break
+        import time
+        time.sleep(0.5)
     items = client.get("/api/org/content").json()["items"]
     replacement = next(i for i in items if i["status"] == "awaiting_approval")
     approved = client.post(f"/api/org/content/{replacement['id']}/approve")

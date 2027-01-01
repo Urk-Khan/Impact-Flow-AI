@@ -68,7 +68,12 @@ def _calendar_item(calendar: dict, calendar_item_id: Optional[str], fmt: str) ->
     raise ValueError(f"No planned {fmt} item is available on the calendar.")
 
 
-def create_static_post(calendar_item_id: Optional[str] = None, media_id: Optional[str] = None) -> dict:
+def create_static_post(
+    calendar_item_id: Optional[str] = None,
+    media_id: Optional[str] = None,
+    headline: Optional[str] = None,
+    caption: Optional[str] = None,
+) -> dict:
     calendar = require_calendar()
     item = _calendar_item(calendar, calendar_item_id, "static")
     media_id = media_id or item.get("media_id")
@@ -79,20 +84,24 @@ def create_static_post(calendar_item_id: Optional[str] = None, media_id: Optiona
 
     media = get_media(media_id)
     src = media_abs(media["rel_path"])
-    hook, caption, hashtags = _captions_for_media(media)
-    headline = item.get("headline") or hook
-    try:
-        provider = get_provider()
-        written, _, _ = provider.write_copy(
-            f"Write a short static-post headline (max 8 words) for this clip summary. "
-            f"Do not invent facts.\nSummary: {(media.get('analysis') or {}).get('summary', '')}\n"
-            f"Event: {media.get('event_name')}",
-            purpose="static_headline",
-        )
-        if written:
-            headline = written.splitlines()[0][:80]
-    except Exception as exc:  # noqa: BLE001
-        logger.warning("Headline generation fell back to caption helper: %s", exc)
+    forced_headline = (headline or "").strip()
+    forced_caption = (caption or "").strip()
+    hook, generated_caption, hashtags = _captions_for_media(media)
+    headline = forced_headline or item.get("headline") or hook
+    if not forced_headline:
+        try:
+            provider = get_provider()
+            written, _, _ = provider.write_copy(
+                f"Write a short static-post headline (max 8 words) for this clip summary. "
+                f"Do not invent facts.\nSummary: {(media.get('analysis') or {}).get('summary', '')}\n"
+                f"Event: {media.get('event_name')}",
+                purpose="static_headline",
+            )
+            if written:
+                headline = written.splitlines()[0][:80]
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("Headline generation fell back to caption helper: %s", exc)
+    caption_text = forced_caption or item.get("caption") or generated_caption
 
     out_dir = settings.data_dir / "outputs"
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -107,7 +116,7 @@ def create_static_post(calendar_item_id: Optional[str] = None, media_id: Optiona
         ) VALUES (?, ?, ?, 'static', 'awaiting_approval', ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
         (
             content_id, calendar["id"], item.get("id"), media.get("event_name"), media_id,
-            item.get("caption") or caption, db.dumps(hashtags), headline, item.get("reason"),
+            caption_text, db.dumps(hashtags), headline, item.get("reason"),
             str(out_path), now, now,
         ),
     )
@@ -176,7 +185,12 @@ def _draw_wrapped(draw, text: str, xy: tuple[int, int], font, fill, width: int) 
         y += 64
 
 
-def create_reel(calendar_item_id: Optional[str] = None, media_id: Optional[str] = None) -> dict:
+def create_reel(
+    calendar_item_id: Optional[str] = None,
+    media_id: Optional[str] = None,
+    headline: Optional[str] = None,
+    caption: Optional[str] = None,
+) -> dict:
     calendar = require_calendar()
     item = _calendar_item(calendar, calendar_item_id, "reel")
     media_id = media_id or item.get("media_id")
@@ -186,8 +200,11 @@ def create_reel(calendar_item_id: Optional[str] = None, media_id: Optional[str] 
     if not media:
         raise ValueError("Choose an existing library clip for the reel.")
     src = media_abs(media["rel_path"])
-    hook, caption, hashtags = _captions_for_media(media)
-    headline = item.get("headline") or hook
+    forced_headline = (headline or "").strip()
+    forced_caption = (caption or "").strip()
+    hook, generated_caption, hashtags = _captions_for_media(media)
+    headline = forced_headline or item.get("headline") or hook
+    caption_text = forced_caption or item.get("caption") or generated_caption
     content_id = f"reel_{uuid.uuid4().hex[:10]}"
     now = db.now()
     db.execute(
@@ -197,7 +214,7 @@ def create_reel(calendar_item_id: Optional[str] = None, media_id: Optional[str] 
         ) VALUES (?, ?, ?, 'reel', 'rendering', ?, ?, ?, ?, ?, ?, ?, ?)""",
         (
             content_id, calendar["id"], item.get("id"), media.get("event_name"), media_id,
-            item.get("caption") or caption, db.dumps(hashtags), headline, item.get("reason"),
+            caption_text, db.dumps(hashtags), headline, item.get("reason"),
             now, now,
         ),
     )
@@ -241,6 +258,9 @@ def _render_reel(src: Path, content_id: str, headline: str, media: dict) -> Path
         _ffmpeg_vertical(trimmed, output, headline)
         return output
     try:
+        stored = _render_from_stored_transcript(trimmed, output, content_id, headline, media)
+        if stored:
+            return stored
         from backend.api.runner import get_job_manager
 
         manager = get_job_manager()
@@ -248,10 +268,10 @@ def _render_reel(src: Path, content_id: str, headline: str, media: dict) -> Path
             input_video_source=trimmed,
             preset="bold_creator",
             llm_provider="none",
-            draft=True,
+            draft=False,
             aspect_ratio="9:16",
             video_layout="fill",
-            headline_hook=headline[:60] if headline else None,
+            headline_hook=headline[:80] if headline else None,
             watermark_text=None,
             concurrency=settings.render_concurrency,
         )
@@ -276,6 +296,87 @@ def _render_reel(src: Path, content_id: str, headline: str, media: dict) -> Path
         return output
     finally:
         trimmed.unlink(missing_ok=True)
+
+
+def _render_from_stored_transcript(
+    trimmed: Path,
+    output: Path,
+    content_id: str,
+    headline: str,
+    media: dict,
+) -> Optional[Path]:
+    """Render a captioned reel from the saved analysis transcript instead of re-transcribing."""
+    phrases = ((media or {}).get("analysis") or {}).get("transcript") or []
+    if not phrases:
+        return None
+    from backend.pipeline.render import prepare_video_asset, render
+    from backend.schemas.timeline import Timeline, TimelineEvent, TimelineVideo, TimelineWord
+
+    probe = probe_video(trimmed)
+    duration = max(0.5, float(probe.duration or 1.0))
+    words: list[TimelineWord] = []
+    events: list[TimelineEvent] = []
+    idx = 0
+    for phrase in phrases:
+        start = float(phrase.get("start") or 0.0)
+        end = float(phrase.get("end") or start)
+        if start >= duration:
+            continue
+        end = min(end, duration)
+        tokens = [tok for tok in str(phrase.get("text") or "").split() if tok]
+        if not tokens or end <= start:
+            continue
+        step = (end - start) / len(tokens)
+        first = idx
+        for j, tok in enumerate(tokens):
+            words.append(
+                TimelineWord(
+                    i=idx,
+                    text=tok,
+                    start=round(start + j * step, 2),
+                    end=round(min(duration, start + (j + 1) * step), 2),
+                )
+            )
+            idx += 1
+        events.append(
+            TimelineEvent(
+                id=f"cap_{len(events)+1}",
+                style="hormozi_bold",
+                start=round(start, 2),
+                end=round(end, 2),
+                zone="lower",
+                wordRange=[first, idx - 1],
+                text=" ".join(tokens),
+            )
+        )
+    if not words:
+        return None
+    job_id = f"job_reel_{content_id}"
+    rel_src = prepare_video_asset(trimmed, job_id=job_id)
+    timeline = Timeline(
+        video=TimelineVideo(
+            src=rel_src,
+            width=1080,
+            height=1920,
+            fps=round(probe.fps) or 30,
+            durationSec=round(duration, 2),
+            layout="fill",
+            originalWidth=probe.width,
+            originalHeight=probe.height,
+        ),
+        words=words,
+        events=events,
+        headlineHook=headline[:80] if headline else None,
+        videoLayout="fill",
+    )
+    render(
+        timeline_input=timeline,
+        output_path=output,
+        concurrency=settings.render_concurrency,
+        draft=False,
+    )
+    _overlay_logo(output)
+    return output
 
 
 def _ffmpeg_vertical(src: Path, dest: Path, headline: str) -> None:

@@ -152,8 +152,12 @@ class MockProvider(AIProvider):
                         content_id = text.split("content_id=", 1)[1].split()[0]
             replacement = _first_unused_media(last_results)
             args: dict[str, Any] = {"content_id": content_id, "comment": comment}
-            if replacement:
+            if replacement and "different clip" in comment.lower():
                 args["replacement_media_id"] = replacement
+            import re
+            quoted = re.search(r"[\"“](.+?)[\"”]", comment or "")
+            if quoted and "headline" in comment.lower():
+                args["new_headline"] = quoted.group(1)
             return _call(
                 "revise_draft",
                 args,

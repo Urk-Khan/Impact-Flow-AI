@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import logging
+import threading
 import uuid
 from pathlib import Path
 from typing import Any, Optional
@@ -15,6 +16,11 @@ from backend.org.spend import SpendCapExceeded
 from backend.org.tools import TOOL_SPECS, execute_tool
 
 logger = logging.getLogger("impactflow.agent")
+_RUN_LOCK = threading.Lock()
+
+
+class AgentBusy(RuntimeError):
+    """Raised when a second agent or revision run is requested while one is active."""
 
 
 def _prompt(name: str) -> str:
@@ -49,6 +55,52 @@ def latest_run() -> Optional[dict]:
     return get_run(row["id"]) if row else None
 
 
+def running_run() -> Optional[dict]:
+    row = db.query_one("SELECT id FROM agent_runs WHERE status = 'running' ORDER BY created_at DESC LIMIT 1")
+    return get_run(row["id"]) if row else None
+
+
+def _claim_run(goal: str) -> dict:
+    with _RUN_LOCK:
+        active = running_run()
+        if active:
+            raise AgentBusy("An agent run is already in progress. Wait for it to finish before starting another.")
+        run = {
+            "id": f"run_{uuid.uuid4().hex[:10]}",
+            "goal": goal,
+            "status": "running",
+            "steps": [],
+            "calendar_id": None,
+            "error": None,
+            "created_at": db.now(),
+        }
+        _save_run(run)
+        return run
+
+
+def start_agent(goal: str) -> dict:
+    run = _claim_run(goal)
+    thread = threading.Thread(target=run_agent, args=(goal, run["id"]), daemon=True, name=f"agent-{run['id']}")
+    thread.start()
+    return get_run(run["id"])
+
+
+def start_revision(content_id: str, comment: str) -> dict:
+    goal = (
+        f"A reviewer rejected content_id={content_id} with this comment: {comment}. "
+        "Choose a replacement clip or rewrite the item, then call revise_draft."
+    )
+    run = _claim_run(goal)
+    thread = threading.Thread(
+        target=revise_with_agent,
+        args=(content_id, comment, run["id"]),
+        daemon=True,
+        name=f"revise-{run['id']}",
+    )
+    thread.start()
+    return get_run(run["id"])
+
+
 def _append(run: dict, kind: str, **payload: Any) -> None:
     step = {"kind": kind, "live": True, **payload}
     run["steps"].append(step)
@@ -56,17 +108,13 @@ def _append(run: dict, kind: str, **payload: Any) -> None:
 
 
 def run_agent(goal: str, run_id: Optional[str] = None) -> dict:
-    run_id = run_id or f"run_{uuid.uuid4().hex[:10]}"
-    run = {
-        "id": run_id,
-        "goal": goal,
-        "status": "running",
-        "steps": [],
-        "calendar_id": None,
-        "error": None,
-        "created_at": db.now(),
-    }
-    _save_run(run)
+    if run_id:
+        run = get_run(run_id)
+        if not run:
+            raise ValueError(f"Run '{run_id}' was not found.")
+    else:
+        run = _claim_run(goal)
+        run_id = run["id"]
     _append(run, "plan", text="Reading the goal and preparing to use library tools.")
     provider = get_provider()
     from datetime import date
@@ -157,22 +205,20 @@ def run_agent(goal: str, run_id: Optional[str] = None) -> dict:
         return get_run(run_id)
 
 
-def revise_with_agent(content_id: str, comment: str) -> dict:
+def revise_with_agent(content_id: str, comment: str, run_id: Optional[str] = None) -> dict:
     goal = (
         f"A reviewer rejected content_id={content_id} with this comment: {comment}. "
+        "Apply the reviewer's instructions to the on-image headline and caption. "
+        "If the comment quotes exact text, keep that quoted text verbatim. "
         "Choose a replacement clip or rewrite the item, then call revise_draft."
     )
-    run_id = f"run_{uuid.uuid4().hex[:10]}"
-    run = {
-        "id": run_id,
-        "goal": goal,
-        "status": "running",
-        "steps": [],
-        "calendar_id": None,
-        "error": None,
-        "created_at": db.now(),
-    }
-    _save_run(run)
+    if run_id:
+        run = get_run(run_id)
+        if not run:
+            raise ValueError(f"Run '{run_id}' was not found.")
+    else:
+        run = _claim_run(goal)
+        run_id = run["id"]
     provider = get_provider()
     messages: list[dict[str, Any]] = [
         {"role": "user", "content": goal, "content_id": content_id, "comment": comment}

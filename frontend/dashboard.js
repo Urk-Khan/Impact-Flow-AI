@@ -165,6 +165,7 @@ async function loadReview() {
       });
       renderSteps(result.run || { steps: [] });
       switchTab("agent");
+      if (result.run && result.run.id) await pollRun(result.run.id);
       await refreshAll();
     } catch (err) {
       showNotice(err.message, true);
@@ -181,6 +182,16 @@ async function refreshAll() {
   await loadReview();
 }
 
+async function pollRun(runId) {
+  for (let i = 0; i < 240; i += 1) {
+    const run = await api(`/api/org/agent/${runId}`);
+    renderSteps(run);
+    if (run.status && run.status !== "running") return run;
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+  }
+  throw new Error("The agent run is still going. Refresh to keep watching the steps.");
+}
+
 $("runAgentBtn").addEventListener("click", async () => {
   $("runAgentBtn").disabled = true;
   switchTab("agent");
@@ -191,6 +202,7 @@ $("runAgentBtn").addEventListener("click", async () => {
       body: JSON.stringify({ goal: $("goalInput").value }),
     });
     renderSteps(run);
+    await pollRun(run.id);
     await refreshAll();
     switchTab("calendar");
   } catch (err) {
@@ -237,6 +249,64 @@ $("voiceBtn").addEventListener("click", async () => {
     showNotice(err.message, true);
   } finally {
     $("voiceBtn").disabled = false;
+  }
+});
+
+async function playVoice(result) {
+  $("voiceLabel").textContent = result.label || "Voiceover ready.";
+  if (!result.ok || !result.url) {
+    showNotice(result.label || "Voiceover failed.", true);
+    return;
+  }
+  const player = $("voicePlayer");
+  player.src = result.url;
+  player.classList.remove("hidden");
+  await player.play();
+}
+
+$("cloneBtn").addEventListener("click", async () => {
+  if (!$("voiceConsent").checked) {
+    showNotice("Tick the consent checkbox before cloning a voice.", true);
+    return;
+  }
+  $("cloneBtn").disabled = true;
+  try {
+    const file = $("voiceClip").files[0];
+    if (file) {
+      const body = new FormData();
+      body.append("text", $("voiceInput").value);
+      body.append("consent", "true");
+      body.append("clip", file);
+      await playVoice(await api("/api/org/voice/clone", { method: "POST", body }));
+    } else {
+      const lib = await api("/api/org/library");
+      const clip = (lib.media || []).find((m) => m.folder === "raw_data" && m.media_type === "video" && m.analysis);
+      if (!clip) throw new Error("Upload a short reference clip or analyse a library clip first.");
+      await playVoice(await api("/api/org/voice", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: $("voiceInput").value, consent: true, clone: true, media_id: clip.id }),
+      }));
+    }
+  } catch (err) {
+    showNotice(err.message, true);
+  } finally {
+    $("cloneBtn").disabled = false;
+  }
+});
+
+$("existingVoiceBtn").addEventListener("click", async () => {
+  $("existingVoiceBtn").disabled = true;
+  try {
+    await playVoice(await api("/api/org/voice", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: $("voiceInput").value, use_existing_voice: true }),
+    }));
+  } catch (err) {
+    showNotice(err.message, true);
+  } finally {
+    $("existingVoiceBtn").disabled = false;
   }
 });
 
