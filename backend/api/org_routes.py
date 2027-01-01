@@ -15,7 +15,7 @@ from backend.org.content import CalendarRequired, list_content
 from backend.org.library import library_snapshot, save_upload, get_media, media_abs, import_library
 from backend.org.review import ReviewError, approve, reject, reset_demo, schedule
 from backend.org.spend import SpendCapExceeded, spend_status
-from backend.org.tts import clone_voice, synthesize_with_fallback
+from backend.org.tts import clone_voice, synthesize_with_fallback, voice_file
 from backend.org.config import settings
 
 router = APIRouter(prefix="/api/org", tags=["organisation-agent"])
@@ -186,3 +186,12 @@ def voice(payload: VoicePayload):
         raise HTTPException(403, str(exc)) from exc
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(400, str(exc)) from exc
+
+
+@router.get("/voice/{voice_id}/file")
+def voice_audio(voice_id: str):
+    try:
+        path = voice_file(voice_id)
+    except FileNotFoundError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    return FileResponse(path, media_type="audio/wav", filename=path.name)

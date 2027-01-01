@@ -5,6 +5,8 @@ import shutil
 from pathlib import Path
 
 from backend.org import db
+from datetime import date, datetime
+
 from backend.org.calendar import get_calendar
 from backend.org.content import get_content
 from backend.org.library import library_root
@@ -56,6 +58,13 @@ def schedule(content_id: str) -> dict:
             if cal_item.get("id") == item.get("calendar_item_id") or cal_item.get("content_id") == content_id:
                 scheduled_date = cal_item.get("date")
                 cal_item["status"] = "scheduled"
+    if scheduled_date:
+        try:
+            scheduled_day = datetime.strptime(str(scheduled_date)[:10], "%Y-%m-%d").date()
+        except ValueError as exc:
+            raise ReviewError("Scheduled date is invalid.") from exc
+        if scheduled_day < date.today():
+            raise ReviewError("Cannot schedule an item on a past date.")
         db.execute("UPDATE calendars SET items_json = ? WHERE id = ?", (db.dumps(calendar["items"]), calendar["id"]))
     export_dir = library_root() / "Export"
     export_dir.mkdir(parents=True, exist_ok=True)

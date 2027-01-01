@@ -281,7 +281,8 @@ def _render_reel(src: Path, content_id: str, headline: str, media: dict) -> Path
 def _ffmpeg_vertical(src: Path, dest: Path, headline: str) -> None:
     safe = (headline or "ImpactFlow AI").replace(":", " ").replace("'", "")[:48]
     vf = (
-        "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,"
+        "scale=1080:1920:force_original_aspect_ratio=decrease,"
+        "pad=1080:1920:(ow-iw)/2:(oh-ih)/2:black,"
         f"drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:"
         f"text='{safe}':fontcolor=white:fontsize=42:x=(w-text_w)/2:y=h-220:box=1:boxcolor=black@0.45"
     )

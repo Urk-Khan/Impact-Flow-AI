@@ -216,6 +216,30 @@ $("uploadBtn").addEventListener("click", async () => {
   }
 });
 
+$("voiceBtn").addEventListener("click", async () => {
+  $("voiceBtn").disabled = true;
+  try {
+    const result = await api("/api/org/voice", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: $("voiceInput").value }),
+    });
+    $("voiceLabel").textContent = result.label || "Voiceover ready.";
+    if (!result.ok || !result.url) {
+      showNotice(result.label || "Voiceover failed.", true);
+      return;
+    }
+    const player = $("voicePlayer");
+    player.src = result.url;
+    player.classList.remove("hidden");
+    await player.play();
+  } catch (err) {
+    showNotice(err.message, true);
+  } finally {
+    $("voiceBtn").disabled = false;
+  }
+});
+
 $("resetBtn").addEventListener("click", async () => {
   await api("/api/org/reset", { method: "POST" });
   showNotice("Demo reset. Stored analysis was kept.");

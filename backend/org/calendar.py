@@ -16,13 +16,37 @@ def next_monday(today: Optional[date] = None) -> date:
     return today + timedelta(days=days)
 
 
-def save_weekly_calendar(payload: dict[str, Any], run_id: Optional[str] = None) -> dict:
-    week_start = payload.get("week_start") or next_monday().isoformat()
+def target_week(today: Optional[date] = None) -> tuple[date, date]:
+    start = next_monday(today)
+    return start, start + timedelta(days=6)
+
+
+def normalize_format(value: Any) -> str:
+    raw = str(value or "").strip().lower()
+    if raw in {"reel", "reels", "video", "videos"}:
+        return "reel"
+    if raw in {"static", "post", "posts", "image", "images", "static post", "static_post"}:
+        return "static"
+    return "static"
+
+
+def _parse_date(value: Any) -> Optional[date]:
+    if not value:
+        return None
     try:
-        start = datetime.strptime(week_start, "%Y-%m-%d").date()
+        return datetime.strptime(str(value)[:10], "%Y-%m-%d").date()
     except ValueError:
-        start = next_monday()
-        week_start = start.isoformat()
+        return None
+
+
+def save_weekly_calendar(payload: dict[str, Any], run_id: Optional[str] = None) -> dict:
+    today = date.today()
+    default_start, default_end = target_week(today)
+    start = _parse_date(payload.get("week_start")) or default_start
+    if start < today:
+        start = default_start
+    week_start = start.isoformat()
+    week_end = start + timedelta(days=6)
     items_in = payload.get("items") or []
     if not items_in:
         raise ValueError("A weekly calendar needs at least one content item.")
@@ -30,13 +54,20 @@ def save_weekly_calendar(payload: dict[str, Any], run_id: Optional[str] = None) 
     for idx, raw in enumerate(items_in[:7]):
         offset = int(raw.get("day_offset") if raw.get("day_offset") is not None else idx)
         offset = max(0, min(6, offset))
-        item_date = (start + timedelta(days=offset)).isoformat()
-        fmt = raw.get("format") if raw.get("format") in {"reel", "static"} else "static"
+        parsed = _parse_date(raw.get("date"))
+        item_day = parsed or (start + timedelta(days=offset))
+        if item_day < today:
+            raise ValueError(
+                f"Calendar dates cannot be in the past. Today is {today.isoformat()}; "
+                f"use the target week {default_start.isoformat()} to {default_end.isoformat()}."
+            )
+        if item_day < start or item_day > week_end:
+            item_day = start + timedelta(days=offset)
         items.append(
             {
                 "id": raw.get("id") or f"cal_{uuid.uuid4().hex[:8]}",
-                "date": raw.get("date") or item_date,
-                "format": fmt,
+                "date": item_day.isoformat(),
+                "format": normalize_format(raw.get("format")),
                 "event_name": raw.get("event_name") or "",
                 "media_id": raw.get("media_id") or "",
                 "caption": raw.get("caption") or "",

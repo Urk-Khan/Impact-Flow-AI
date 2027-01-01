@@ -69,7 +69,19 @@ def run_agent(goal: str, run_id: Optional[str] = None) -> dict:
     _save_run(run)
     _append(run, "plan", text="Reading the goal and preparing to use library tools.")
     provider = get_provider()
-    messages: list[dict[str, Any]] = [{"role": "user", "content": goal}]
+    from datetime import date
+    from backend.org.calendar import target_week
+
+    today = date.today()
+    week_start, week_end = target_week(today)
+    dated_goal = (
+        f"{goal}\n\n"
+        f"Today is {today.isoformat()}. "
+        f"Plan the target week {week_start.isoformat()} to {week_end.isoformat()} "
+        f"(Monday to Sunday). Use those dates on the calendar. "
+        f"Event dates in the library are historical context, not calendar slots."
+    )
+    messages: list[dict[str, Any]] = [{"role": "user", "content": dated_goal}]
     system = _prompt("agent_system.md")
     try:
         for step_idx in range(settings.agent_max_steps):

@@ -81,6 +81,14 @@ class Settings:
         return os.getenv("CARTESIA_API_KEY", "").strip()
 
     @property
+    def cartesia_voice_id(self) -> str:
+        return os.getenv("CARTESIA_VOICE_ID", "").strip()
+
+    @property
+    def cartesia_model(self) -> str:
+        return os.getenv("CARTESIA_MODEL", "sonic-3.6").strip()
+
+    @property
     def gemini_model(self) -> str:
         return os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip()
 

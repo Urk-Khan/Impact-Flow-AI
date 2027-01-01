@@ -54,6 +54,11 @@ class GeminiProvider(AIProvider):
         from google import genai
 
         self.client = genai.Client(api_key=settings.gemini_api_key)
+        # google-genai 3.x defaults to API v1; TTS speech_config is v1beta-only.
+        self.tts_client = genai.Client(
+            api_key=settings.gemini_api_key,
+            http_options={"api_version": "v1beta"},
+        )
         self.model = settings.gemini_model
 
     def analyze_clip(
@@ -174,7 +179,7 @@ class GeminiProvider(AIProvider):
         from google.genai import types
 
         def _call():
-            return self.client.models.generate_content(
+            return self.tts_client.models.generate_content(
                 model=settings.gemini_tts_model,
                 contents=text,
                 config=types.GenerateContentConfig(
@@ -194,16 +199,7 @@ class GeminiProvider(AIProvider):
             return None
         usage = _usage(response)
         record_usage(self.name, settings.gemini_tts_model, "tts", usage[0], usage[1])
-        try:
-            part = response.candidates[0].content.parts[0]
-            data = part.inline_data.data
-            if isinstance(data, str):
-                import base64
-
-                return base64.b64decode(data)
-            return data
-        except Exception:  # noqa: BLE001
-            return None
+        return _audio_bytes(response)
 
     def _generate(self, *, contents, config, purpose: str):
         models = [self.model]
@@ -246,6 +242,25 @@ class GeminiProvider(AIProvider):
             time.sleep(1)
             uploaded = self.client.files.get(name=uploaded.name)
         return uploaded
+
+
+def _audio_bytes(response) -> Optional[bytes]:
+    parts = []
+    try:
+        parts = list(response.candidates[0].content.parts or [])
+    except Exception:  # noqa: BLE001
+        parts = list(getattr(response, "parts", None) or [])
+    for part in parts:
+        inline = getattr(part, "inline_data", None)
+        data = getattr(inline, "data", None) if inline is not None else None
+        if not data:
+            continue
+        if isinstance(data, str):
+            import base64
+
+            return base64.b64decode(data)
+        return data
+    return None
 
 
 def _usage(response) -> tuple[int, int]:

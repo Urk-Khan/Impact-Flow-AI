@@ -72,6 +72,16 @@
     <div id="calendarGrid" class="calendar-grid"></div>
   </section>
 
+  <section class="goal-card">
+    <label for="voiceInput">Voiceover preview</label>
+    <textarea id="voiceInput" rows="2">This week's plan is ready for review.</textarea>
+    <div class="goal-actions">
+      <button id="voiceBtn" type="button">Play voiceover</button>
+      <span id="voiceLabel" class="muted">Gemini TTS first. If Gemini fails, Cartesia TTS is used when CARTESIA_API_KEY and CARTESIA_VOICE_ID are set.</span>
+    </div>
+    <audio id="voicePlayer" controls class="hidden"></audio>
+  </section>
+
   <section id="tab-review" class="panel hidden">
     <div class="panel-head">
       <h2>Review</h2>

@@ -1,7 +1,8 @@
 # syntax=docker/dockerfile:1
 FROM python:3.11-slim
 
-# Install system dependencies: FFmpeg, curl, git, build-essential
+# Install system dependencies: FFmpeg, curl, git, build-essential,
+# plus Chrome Headless Shell libraries required by Remotion.
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ffmpeg \
     curl \
@@ -9,7 +10,27 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     git \
     build-essential \
     fonts-dejavu-core \
+    fonts-liberation \
     espeak-ng \
+    libnss3 \
+    libnspr4 \
+    libdbus-1-3 \
+    libatk1.0-0 \
+    libatk-bridge2.0-0 \
+    libgbm1 \
+    libasound2 \
+    libxrandr2 \
+    libxkbcommon0 \
+    libxfixes3 \
+    libxcomposite1 \
+    libxdamage1 \
+    libx11-6 \
+    libxext6 \
+    libdrm2 \
+    libpango-1.0-0 \
+    libcairo2 \
+    libcups2 \
+    libexpat1 \
     && rm -rf /var/lib/apt/lists/*
 
 # Install Node.js 20.x for Remotion
@@ -23,9 +44,9 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Install Remotion dependencies
+# Install Remotion dependencies and the pinned Chrome Headless Shell
 COPY remotion/package.json remotion/package-lock.json ./remotion/
-RUN cd remotion && npm ci
+RUN cd remotion && npm ci && npx remotion browser ensure
 
 # Copy application source code
 COPY . .
